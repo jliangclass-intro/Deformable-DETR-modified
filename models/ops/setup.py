@@ -33,7 +33,13 @@ def get_extensions():
     extra_compile_args = {"cxx": []}
     define_macros = []
 
-    if torch.cuda.is_available() and CUDA_HOME is not None:
+    # FORCE_CUDA=1 bypasses the runtime availability check so the extension can
+    # be compiled inside a container or build host without an attached GPU.
+    # TORCH_CUDA_ARCH_LIST (e.g. "7.0;7.5;8.0") is read automatically by
+    # torch.utils.cpp_extension.BuildExtension and translated into -gencode flags.
+    force_cuda = os.environ.get("FORCE_CUDA", "0") == "1"
+
+    if force_cuda or (torch.cuda.is_available() and CUDA_HOME is not None):
         extension = CUDAExtension
         sources += source_cuda
         define_macros += [("WITH_CUDA", None)]
@@ -44,7 +50,7 @@ def get_extensions():
             "-D__CUDA_NO_HALF2_OPERATORS__",
         ]
     else:
-        raise NotImplementedError('Cuda is not availabel')
+        raise NotImplementedError('CUDA is not available and FORCE_CUDA is not set')
 
     sources = [os.path.join(extensions_dir, s) for s in sources]
     include_dirs = [extensions_dir]
